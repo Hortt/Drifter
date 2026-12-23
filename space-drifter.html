@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Космический дрифтер 3</title>
+<meta name="claude:search" content="Браузерная игра для телефона, в которую играют пассажиром в транспорте. Повороты и торможения двигают космос через датчики телефона, игрок ведёт корабль пальцем, собирает кристаллы и уклоняется от астероидов.">
 <style>
 html,body{height:100%;margin:0;overflow:hidden;background:#14243d;color:#eef3ff;font:16px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%}
@@ -37,4 +38,68 @@ function onOri(e){
  if(e.alpha==null)return;
  const r=Math.PI/180,a=e.alpha*r,b=e.beta*r,g=e.gamma*r;
  const fx=-Math.sin(a)*Math.cos(b)-(Math.cos(a)*Math.sin(g)+Math.sin(a)*Math.sin(b)*Math.cos(g));
- const fy=Math.cos(a)*Math.cos(b)-(Math.sin(a)*Math.sin(g)-Math.cos(a)
+ const fy=Math.cos(a)*Math.cos(b)-(Math.sin(a)*Math.sin(g)-Math.cos(a)*Math.sin(b)*Math.cos(g));
+ const h=Math.atan2(fx,fy)/r,t=e.timeStamp;
+ if(head!=null&&t>lastT){let d=((h-head+540)%360)-180;if(Math.abs(d)<40){const dts=(t-lastT)/1000;turn+=(d/dts-turn)*(1-Math.exp(-dts/.25))}}
+ head=h;lastT=t;got=true;
+ const ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
+ if(Math.hypot(ux,uy)>.35){const tilt=Math.max(-12,Math.min(12,Math.atan2(ux,uy)/r));roll+=(tilt-roll)*.04}
+}
+function onMot(e){
+ const a=e.acceleration;if(!a||a.y==null)return;
+ acc+=((a.y*.5-a.z*.7)*sign-acc)*.04;got=true;
+}
+$('go').onclick=async()=>{
+ try{
+  for(const E of [window.DeviceOrientationEvent,window.DeviceMotionEvent])
+   if(E&&E.requestPermission)await E.requestPermission();
+ }catch(e){}
+ addEventListener('deviceorientation',onOri);addEventListener('devicemotion',onMot);
+ $('menu').hidden=true;run=true;
+ setTimeout(()=>{$('sens').textContent=got?'датчики работают':'нет датчиков'},1500);
+};
+$('inv').onclick=()=>{inv*=-1;$('inv').textContent=inv>0?'Инвертировать поворот':'Поворот инвертирован'};
+$('pause').onclick=()=>{run=false;$('menu').hidden=false;$('go').textContent='Продолжить'};
+let px=null;
+c.onpointerdown=e=>px=e.clientX;
+c.onpointermove=e=>{if(px!=null){drag+=e.clientX-px;px=e.clientX}};
+c.onpointerup=c.onpointercancel=()=>px=null;
+let prev=0;
+function frame(t){
+ const dt=Math.min(.05,(t-prev)/1000||0);prev=t;
+ const tn=Math.sign(turn)*Math.max(0,Math.abs(turn)-1.5),ac=Math.sign(acc)*Math.max(0,Math.abs(acc)-.2);
+ const k=1-Math.exp(-dt/.3);
+ shiftS+=(-tn*inv*W/65-shiftS)*k;speedS+=(Math.max(.1,Math.min(2.2,1+ac*.7))-speedS)*k;
+ const shift=shiftS,speed=speedS,shipY=H*.7+Math.max(-H*.12,Math.min(H*.1,(speedS-1)*H*.12));
+ if(run){
+  sx=Math.max(24,Math.min(W-24,sx+drag*1.3+shift*.35*dt));
+  spawn-=dt*speed;
+  if(spawn<0){spawn=.9;things.push({x:rnd()*W*1.4-W*.2,y:-30,good:rnd()<.45})}
+  for(const o of things){
+   o.y+=H*.28*speed*dt;o.x+=shift*dt;
+   if(Math.hypot(o.x-sx,o.y-shipY)<34){o.hit=true;if(o.good)score+=10;else{score=Math.max(0,score-15);flash=.3}}
+  }
+  things=things.filter(o=>!o.hit&&o.y<H+40);
+  for(const s of stars){s.y=(s.y+dt*speed*s.z*.25)%1;s.x=(s.x+shift*s.z*dt/W+1)%1}
+  $('score').textContent=score;
+ }
+ drag=0;turn*=.99;
+ flash=Math.max(0,flash-dt);
+ x.fillStyle=flash?'#5a2440':'#14243d';x.fillRect(0,0,W,H);
+ x.save();x.translate(W/2,H*.4);x.rotate(roll*Math.PI/180);
+ x.strokeStyle='#5f86c4';x.lineWidth=3;x.beginPath();x.moveTo(-W,0);x.lineTo(W,0);x.stroke();x.restore();
+ x.fillStyle='#cfe0ff';
+ for(const s of stars){x.beginPath();x.arc(s.x*W,s.y*H,s.z*2.2,0,7);x.fill()}
+ for(const o of things){
+  x.fillStyle=o.good?'#ffc857':'#a9786a';x.beginPath();
+  if(o.good){x.moveTo(o.x,o.y-16);x.lineTo(o.x+12,o.y);x.lineTo(o.x,o.y+16);x.lineTo(o.x-12,o.y)}
+  else x.arc(o.x,o.y,18,0,7);
+  x.fill();
+ }
+ x.fillStyle='#7ef0d2';x.beginPath();x.moveTo(sx,shipY-24);x.lineTo(sx+18,shipY+18);x.lineTo(sx,shipY+8);x.lineTo(sx-18,shipY+18);x.fill();
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
